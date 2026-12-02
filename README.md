@@ -61,4 +61,33 @@ Then open a new terminal.
 
 Mouse: click a sidebar button to use it, click an entry to select it and click again to open it, and scroll to move. Most terminals need `Shift` held to select text while `nav` is running.
 
-Quitting `nav` leaves your shell in the folder you started it from.
+After a command finishes, press `Enter` to return, or `q` then `Enter` to quit.
+
+## Stay in the folder after quitting
+
+A program cannot change its shell's directory, so add a shell function that does it.
+
+fish, saved as `~/.config/fish/functions/nav.fish`:
+
+```fish
+function nav --description 'nav, then cd to the last folder'
+    set -l tmp (mktemp)
+    NAV_CWD_FILE=$tmp command nav $argv
+    set -l dir (cat $tmp | string collect)
+    rm -f $tmp
+    test -n "$dir"; and cd -- $dir
+end
+```
+
+bash (`~/.bashrc`) or zsh (`~/.zshrc`):
+
+```sh
+nav() {
+    local tmp dir
+    tmp=$(mktemp) || return
+    NAV_CWD_FILE="$tmp" command nav "$@"
+    dir=$(cat "$tmp")
+    rm -f "$tmp"
+    [ -n "$dir" ] && cd -- "$dir"
+}
+```

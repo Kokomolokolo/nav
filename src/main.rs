@@ -8,6 +8,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -69,6 +70,10 @@ fn main() -> io::Result<()> {
     let result = execute!(io::stdout(), EnableMouseCapture).and_then(|()| app.run(&mut terminal));
     let _ = execute!(io::stdout(), DisableMouseCapture);
     ratatui::restore();
+    // The shell function (see README) reads this to `cd` to where we ended up.
+    if let Some(file) = env::var_os("NAV_CWD_FILE") {
+        fs::write(file, app.dir.as_os_str().as_bytes())?;
+    }
     result
 }
 
@@ -340,8 +345,14 @@ impl App {
             Ok(status) => println!("\nFinished ({status})"),
             Err(e) => println!("\nCould not start {:?}: {e}", command.get_program()),
         }
-        println!("Press Enter to return to nav...");
-        io::stdin().read_line(&mut String::new())?;
+        println!("Press Enter to return to nav, or q then Enter to quit...");
+        let mut answer = String::new();
+        io::stdin().read_line(&mut answer)?;
+        if answer.trim() == "q" {
+            // Stay out of fullscreen so the output above remains visible.
+            self.quit = true;
+            return Ok(());
+        }
         *terminal = ratatui::init();
         execute!(io::stdout(), EnableMouseCapture)?;
         let current = self.selected().map(|e| e.path.clone());
